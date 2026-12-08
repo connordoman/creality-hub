@@ -18,13 +18,13 @@ export function parseDuration(duration: number): DurationParts {
 /**
  * Format duration in seconds as human-readable string.
  * @param duration Duration in seconds.
- * @param padded Whether to include empty time parts and display zeros (e.g. `"00:10:30"` instead of `"10:30"`)
+ * @param padded Whether to include empty time parts and display zeros (e.g. `"00:10:30"` instead of `"10:30"`). Specify `"semi"` to pad only the minutes and seconds (e.g. `"3:04"` instead of `"03:04"`).
  * @param semantic Whether to use semantic time format (e.g. `"1h30m45s"` instead of `"1:30:45"`)
  * @returns Human-readable duration string.
  */
 export function formatDuration(
   duration: number,
-  padded: boolean = false,
+  padded: boolean | "semi" = false,
   semantic: boolean = false,
 ): string {
   const { hours, minutes, seconds } = parseDuration(duration);
@@ -33,8 +33,10 @@ export function formatDuration(
 
   const padding = padded ? 2 : 0;
 
+  const isSemiPadded = padded === "semi";
+
   if (hours > 0) {
-    parts.push(hours.toString().padStart(padding, "0"));
+    parts.push(hours.toString().padStart(isSemiPadded ? 0 : padding, "0"));
   } else if (padded || parts.length > 0) {
     parts.push("00");
   }
