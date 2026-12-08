@@ -232,7 +232,7 @@ export function StatusCard({
             <span>
               <ClockIcon className="size-3 inline-block mr-1 mb-0.5" />
               {isLivePrint
-                ? formatDuration(elapsedSeconds + remainingSeconds)
+                ? formatDuration(elapsedSeconds + remainingSeconds, true)
                 : "\u2014"}
             </span>
             <br />
