@@ -5,6 +5,7 @@ import path from "node:path";
 
 import { moonrakerUrl } from "@/lib/creality/config";
 import { normalizeJob, type LifetimeTotals } from "@/lib/creality/history";
+import type { HistoryExportRecord } from "@/lib/creality/history-export";
 import type {
   HistoryScope,
   MoonrakerHistoryJob,
@@ -39,6 +40,8 @@ interface ArchiveFile {
 
 export interface HistorySnapshot {
   jobs: PrintHistoryJob[];
+  /** The same entries as jobs, with the fields as the printer reported them. */
+  records: HistoryExportRecord[];
   lifetime: LifetimeTotals | null;
   /** False when the printer could not be reached and only saved entries are shown. */
   printerReachable: boolean;
@@ -186,14 +189,17 @@ async function syncArchive(
   return merged;
 }
 
-function toSnapshotJobs(
+function toSnapshotEntries(
   printerHost: string,
   stored: StoredJob[],
-): PrintHistoryJob[] {
-  return stored
+): Pick<HistorySnapshot, "jobs" | "records"> {
+  const records = stored
     .filter((job) => job.printer_host === printerHost)
-    .sort((a, b) => (b.start_time ?? 0) - (a.start_time ?? 0))
-    .map((job) => normalizeJob(job, { archived: job.archived }));
+    .sort((a, b) => (b.start_time ?? 0) - (a.start_time ?? 0));
+  return {
+    jobs: records.map((job) => normalizeJob(job, { archived: job.archived })),
+    records,
+  };
 }
 
 // Route handlers can be bundled as separate module instances, so the
@@ -220,9 +226,9 @@ async function loadSnapshot(printerHost: string): Promise<HistorySnapshot> {
     ]);
   } catch (error) {
     const stored = await readArchive();
-    const jobs = toSnapshotJobs(printerHost, stored);
-    if (jobs.length === 0) throw error;
-    return { jobs, lifetime: null, printerReachable: false };
+    const entries = toSnapshotEntries(printerHost, stored);
+    if (entries.jobs.length === 0) throw error;
+    return { ...entries, lifetime: null, printerReachable: false };
   }
 
   // Serialize writes so two syncs cannot interleave read-merge-write.
@@ -239,7 +245,7 @@ async function loadSnapshot(printerHost: string): Promise<HistorySnapshot> {
   }
 
   return {
-    jobs: toSnapshotJobs(printerHost, stored),
+    ...toSnapshotEntries(printerHost, stored),
     lifetime,
     printerReachable: true,
   };

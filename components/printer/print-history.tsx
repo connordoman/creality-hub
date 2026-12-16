@@ -1,7 +1,7 @@
 "use client";
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
 import {
   Card,
@@ -20,7 +20,7 @@ import {
 import { usePrintHistorySummary } from "@/hooks/use-print-history-summary";
 import type { HistoryScope } from "@/lib/creality/types";
 import { EMPTY_FILAMENT_PRICES } from "@/lib/filament-cost";
-import { HistoryIcon, RefreshCw } from "lucide-react";
+import { Download, HistoryIcon, RefreshCw } from "lucide-react";
 import { useMemo, useState } from "react";
 import { FilamentPricesDialog } from "./filament-prices-dialog";
 import { getPrintHistoryColumns } from "./print-history-columns";
@@ -33,6 +33,8 @@ const SCOPES: { value: HistoryScope; label: string }[] = [
   { value: "printer", label: "On printer" },
   { value: "archived", label: "Archived" },
 ];
+
+const EXPORT_FORMATS = ["csv", "json"] as const;
 
 export function PrintHistory() {
   const [scope, setScope] = useState<HistoryScope>("all");
@@ -123,19 +125,36 @@ export function PrintHistory() {
           </Alert>
         ) : null}
 
-        <ButtonGroup aria-label="Which history entries to show">
-          {SCOPES.map((option) => (
-            <Button
-              key={option.value}
-              size="sm"
-              variant={scope === option.value ? "default" : "outline"}
-              aria-pressed={scope === option.value}
-              onClick={() => changeScope(option.value)}
-            >
-              {option.label}
-            </Button>
-          ))}
-        </ButtonGroup>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <ButtonGroup aria-label="Which history entries to show">
+            {SCOPES.map((option) => (
+              <Button
+                key={option.value}
+                size="sm"
+                variant={scope === option.value ? "default" : "outline"}
+                aria-pressed={scope === option.value}
+                onClick={() => changeScope(option.value)}
+              >
+                {option.label}
+              </Button>
+            ))}
+          </ButtonGroup>
+
+          <ButtonGroup aria-label="Export the entire print history">
+            {EXPORT_FORMATS.map((format) => (
+              <a
+                key={format}
+                href={`/api/printer/history/export?format=${format}`}
+                download
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+                title="Downloads every print, whichever filter is selected"
+              >
+                <Download data-icon="inline-start" />
+                Export {format.toUpperCase()}
+              </a>
+            ))}
+          </ButtonGroup>
+        </div>
 
         <PrintHistorySummaryPanel
           summary={summary.data}
