@@ -82,6 +82,18 @@ export interface PrinterTelemetry {
   [key: string]: unknown;
 }
 
+/** One filament a job was sliced with, and how much of it the job used. */
+export interface JobMaterial {
+  /** Slicer filament profile name, e.g. "Elegoo PLA+ @System". */
+  name: string;
+  /** Filament type, e.g. "PLA". */
+  type: string | null;
+  /** Grams actually used, scaled down for prints that stopped early. */
+  grams: number | null;
+  /** Millimeters actually used. */
+  lengthMm: number | null;
+}
+
 export interface PrintHistoryJob {
   id: string;
   filename: string;
@@ -91,9 +103,20 @@ export interface PrintHistoryJob {
   durationSeconds: number | null;
   /** Filament length used during the print, in millimeters. */
   filamentUsedMm: number | null;
-  /** Filament weight used during the print, in grams (when reported by Moonraker). */
+  /**
+   * Filament weight used during the print, in grams: the slicer's planned
+   * weight scaled by the share of planned filament actually extruded.
+   */
   filamentUsedG: number | null;
+  materials: JobMaterial[];
+  /** True when the printer no longer lists the entry and Creality Hub's saved copy is shown. */
+  archived: boolean;
+  /** Whether the gcode file was still on the printer when last listed. */
+  fileExists: boolean | null;
 }
+
+/** Which history entries to show: all, the printer's current list, or saved-only. */
+export type HistoryScope = "all" | "printer" | "archived";
 
 export interface PrintFileMetadata {
   /** Total filament length for the job, in millimeters. */
@@ -110,16 +133,6 @@ export interface MoonrakerMetadataResponse {
   result?: Record<string, unknown>;
 }
 
-export interface MoonrakerHistoryResponse {
-  result?: {
-    jobs?: MoonrakerHistoryJob[];
-    /** Number of jobs in the current page only. */
-    count?: number;
-    /** Total jobs tracked by Moonraker (from /server/history/totals). */
-    total_jobs?: number;
-  };
-}
-
 export interface MoonrakerHistoryJob {
   job_id?: string;
   filename?: string;
@@ -131,4 +144,5 @@ export interface MoonrakerHistoryJob {
   filament_used?: number;
   filament_used_total?: number;
   metadata?: Record<string, unknown>;
+  exists?: boolean;
 }

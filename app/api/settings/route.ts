@@ -5,6 +5,7 @@ import {
 } from "@/lib/settings/server";
 import {
   isValidBuildVolume,
+  isValidFilamentPrices,
   isValidMotorStepSizes,
   isValidPrinterHost,
   isValidPrinterName,
@@ -91,10 +92,21 @@ export async function PUT(request: NextRequest) {
   }
 
   if (
+    body.filamentPrices !== undefined &&
+    !isValidFilamentPrices(body.filamentPrices)
+  ) {
+    return NextResponse.json(
+      { error: "Enter filament prices between 0 and 100000 per kg" },
+      { status: 400 },
+    );
+  }
+
+  if (
     body.printerHost === undefined &&
     body.printerName === undefined &&
     body.motorStepSizes === undefined &&
-    body.buildVolume === undefined
+    body.buildVolume === undefined &&
+    body.filamentPrices === undefined
   ) {
     return NextResponse.json(
       { error: "No settings to update" },

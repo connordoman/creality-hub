@@ -7,6 +7,9 @@ export const MIN_MOTOR_STEP_SIZE_MM = 0.01;
 export const MAX_MOTOR_STEP_SIZE_MM = 1000;
 export const MIN_BUILD_VOLUME_MM = 1;
 export const MAX_BUILD_VOLUME_MM = 10000;
+export const MAX_FILAMENT_PRICE_PER_KG = 100000;
+export const MAX_FILAMENT_PRICE_ENTRIES = 200;
+const MAX_FILAMENT_KEY_LENGTH = 200;
 
 export function normalizePrinterHost(value: string): string {
   return value.trim();
@@ -166,4 +169,78 @@ export function isValidPrinterHost(host: string): boolean {
   return /^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$/.test(
     normalized,
   );
+}
+
+export function isValidFilamentPrice(value: unknown): value is number {
+  return (
+    typeof value === "number" &&
+    Number.isFinite(value) &&
+    value >= 0 &&
+    value <= MAX_FILAMENT_PRICE_PER_KG
+  );
+}
+
+/** Parses a price typed by the user: blank is null, junk is NaN. */
+export function parseFilamentPrice(value: string): number | null {
+  const trimmed = value.trim().replace(/^\$/, "");
+  if (!trimmed) return null;
+  const parsed = Number(trimmed);
+  return isValidFilamentPrice(parsed) ? parsed : Number.NaN;
+}
+
+function isValidPriceMap(value: unknown): value is Record<string, number> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return false;
+  }
+  const entries = Object.entries(value);
+  return (
+    entries.length <= MAX_FILAMENT_PRICE_ENTRIES &&
+    entries.every(
+      ([key, price]) =>
+        key.trim().length > 0 &&
+        key.length <= MAX_FILAMENT_KEY_LENGTH &&
+        isValidFilamentPrice(price),
+    )
+  );
+}
+
+export function isValidFilamentPrices(
+  value: unknown,
+): value is { byType: Record<string, number>; byName: Record<string, number> } {
+  if (typeof value !== "object" || value === null) return false;
+  const candidate = value as { byType?: unknown; byName?: unknown };
+  return isValidPriceMap(candidate.byType) && isValidPriceMap(candidate.byName);
+}
+
+function normalizePriceMap(value: unknown): Record<string, number> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return {};
+  }
+  const normalized: Record<string, number> = {};
+  for (const [key, price] of Object.entries(value)) {
+    const trimmed = key.trim();
+    if (
+      trimmed &&
+      trimmed.length <= MAX_FILAMENT_KEY_LENGTH &&
+      isValidFilamentPrice(price)
+    ) {
+      normalized[trimmed] = price;
+    }
+  }
+  return normalized;
+}
+
+/** Keeps the valid entries, so one bad price does not lose the rest. */
+export function normalizeFilamentPrices(value: unknown): {
+  byType: Record<string, number>;
+  byName: Record<string, number>;
+} {
+  const candidate =
+    typeof value === "object" && value !== null
+      ? (value as { byType?: unknown; byName?: unknown })
+      : {};
+  return {
+    byType: normalizePriceMap(candidate.byType),
+    byName: normalizePriceMap(candidate.byName),
+  };
 }
