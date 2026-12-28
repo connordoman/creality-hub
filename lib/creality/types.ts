@@ -146,3 +146,25 @@ export interface MoonrakerHistoryJob {
   metadata?: Record<string, unknown>;
   exists?: boolean;
 }
+
+/** Identifies the exact version of a file that the user was shown. */
+export interface GcodeFileRef {
+  filename: string;
+  size: number;
+  /** Unix seconds. */
+  modified: number;
+}
+
+export interface GcodeFile extends GcodeFileRef {
+  writable: boolean;
+  /** Being printed, or queued to print. */
+  inUse: boolean;
+}
+
+export interface GcodeFileList {
+  files: GcodeFile[];
+  /** Visible subfolders, whose contents are not listed. */
+  folderCount: number;
+  /** False when the print state is unknown, so no file is safe to change. */
+  canModify: boolean;
+}

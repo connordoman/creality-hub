@@ -165,6 +165,7 @@ export function PrintHistory() {
 
         <DataTable
           fillEmptyRows
+          emptyMessage="No print history found."
           columns={columns}
           data={data?.jobs ?? []}
           pageCount={pageCount}

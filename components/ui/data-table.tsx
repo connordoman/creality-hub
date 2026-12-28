@@ -42,6 +42,7 @@ interface DataTableProps<TData, TValue> {
   onPaginationChange: (pagination: PaginationState) => void;
   isLoading?: boolean;
   fillEmptyRows?: boolean;
+  emptyMessage?: string;
 }
 
 export function DataTable<TData, TValue>({
@@ -53,6 +54,7 @@ export function DataTable<TData, TValue>({
   onPaginationChange,
   isLoading = false,
   fillEmptyRows = false,
+  emptyMessage = "No rows found.",
 }: DataTableProps<TData, TValue>) {
   const isHydrated = useIsHydrated();
 
@@ -153,7 +155,7 @@ export function DataTable<TData, TValue>({
                   colSpan={columns.length}
                   className="h-24 text-center text-muted-foreground"
                 >
-                  No print history found.
+                  {emptyMessage}
                 </TableCell>
               </TableRow>
             )}

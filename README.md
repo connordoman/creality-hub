@@ -15,6 +15,7 @@ A self-hostable web UI for Creality 3D printers.
 - Visualize pauses in your print
 - Filament usage
 - Print history
+- Browse, download, rename, and delete gcode files on the printer
 - View camera feed
 - Nozzle, bed, and chamber temperatures
 - Material-aware chamber temperature warnings

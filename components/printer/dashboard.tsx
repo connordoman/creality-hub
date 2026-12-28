@@ -5,6 +5,7 @@ import { useRefetchPrintHistoryOnPrintStart } from "@/hooks/use-refetch-print-hi
 import { usePrinterSettings } from "@/context/printer-settings";
 import { CameraViewer } from "./camera-viewer";
 import { ConnectionBadge } from "./connection-badge";
+import { FileBrowser } from "./file-browser";
 import { PrintControls } from "./print-controls";
 import { PrintHistory } from "./print-history";
 import { PrinterSettingsDialog } from "./printer-settings-dialog";
@@ -112,6 +113,8 @@ export function Dashboard() {
       </div>
 
       <Separator />
+
+      <FileBrowser status={status} telemetry={telemetry} />
 
       <PrintHistory />
 
