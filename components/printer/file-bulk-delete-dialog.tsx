@@ -22,6 +22,7 @@ import type { GcodeFile } from "@/lib/creality/types";
 import { formatFileSize } from "@/lib/fs";
 import { Trash2 } from "lucide-react";
 import { useState } from "react";
+import { GcodeThumbnail } from "./gcode-thumbnail";
 
 const LIST_CLASS =
   "max-h-[45vh] divide-y divide-border/60 overflow-y-auto border border-border/60";
@@ -204,9 +205,10 @@ export function FileBulkDeleteDialog({
               {selected.map((file) => (
                 <li
                   key={file.filename}
-                  className="flex justify-between gap-3 p-2"
+                  className="flex items-center gap-3 p-2"
                 >
-                  <span className="min-w-0 font-medium break-all">
+                  <GcodeThumbnail file={file} />
+                  <span className="min-w-0 flex-1 font-medium break-all">
                     {file.filename}
                   </span>
                   <span className="shrink-0 text-muted-foreground tabular-nums">
@@ -277,6 +279,7 @@ export function FileBulkDeleteDialog({
                           setSelected([file], checked)
                         }
                       />
+                      <GcodeThumbnail file={file} />
                       <span className="min-w-0 flex-1">
                         <span className="block font-medium break-all">
                           {file.filename}

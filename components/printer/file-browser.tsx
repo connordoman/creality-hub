@@ -37,6 +37,7 @@ import { useMemo, useState } from "react";
 import { FileBulkDeleteDialog } from "./file-bulk-delete-dialog";
 import { FileDeleteDialog } from "./file-delete-dialog";
 import { FileRenameDialog } from "./file-rename-dialog";
+import { GcodeThumbnailPreview } from "./gcode-thumbnail";
 
 type SortKey = "filename" | "size" | "modified";
 
@@ -147,7 +148,8 @@ export function FileBrowser({
         accessorKey: "filename",
         header: () => sortableHeader("filename", "Name"),
         cell: ({ row: { original: file } }) => (
-          <div className="flex max-w-md items-center gap-1.5">
+          <div className="flex max-w-md items-center gap-2">
+            <GcodeThumbnailPreview file={file} />
             <span className="truncate font-medium" title={file.filename}>
               {file.filename}
             </span>
@@ -305,6 +307,7 @@ export function FileBrowser({
           onPaginationChange={setPagination}
           isLoading={isLoading}
           fillEmptyRows
+          rowClassName="h-[57px]"
           emptyMessage={search ? "No matching files." : "No files found."}
         />
 

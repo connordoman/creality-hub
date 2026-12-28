@@ -43,6 +43,8 @@ interface DataTableProps<TData, TValue> {
   isLoading?: boolean;
   fillEmptyRows?: boolean;
   emptyMessage?: string;
+  /** For rows taller than one line of text, so that every row matches. */
+  rowClassName?: string;
 }
 
 export function DataTable<TData, TValue>({
@@ -55,6 +57,7 @@ export function DataTable<TData, TValue>({
   isLoading = false,
   fillEmptyRows = false,
   emptyMessage = "No rows found.",
+  rowClassName,
 }: DataTableProps<TData, TValue>) {
   const isHydrated = useIsHydrated();
 
@@ -114,7 +117,7 @@ export function DataTable<TData, TValue>({
           <TableBody>
             {isLoading ? (
               Array.from({ length: pageSize }).map((_, index) => (
-                <TableRow key={`skeleton-${index}`}>
+                <TableRow key={`skeleton-${index}`} className={rowClassName}>
                   {columns.map((_, columnIndex) => (
                     <TableCell key={`skeleton-${index}-${columnIndex}`}>
                       <Skeleton className="h-5 w-full" />
@@ -125,7 +128,7 @@ export function DataTable<TData, TValue>({
             ) : table.getRowModel().rows.length > 0 ? (
               <>
                 {table.getRowModel().rows.map((row) => (
-                  <TableRow key={row.id}>
+                  <TableRow key={row.id} className={rowClassName}>
                     {row.getVisibleCells().map((cell) => (
                       <TableCell key={cell.id}>
                         {flexRender(
@@ -137,7 +140,7 @@ export function DataTable<TData, TValue>({
                   </TableRow>
                 ))}
                 {Array.from({ length: emptyRows }).map((_, index) => (
-                  <TableRow key={`empty-${index}`}>
+                  <TableRow key={`empty-${index}`} className={rowClassName}>
                     {columns.map((_, columnIndex) => (
                       <TableCell
                         key={`empty-${index}-${columnIndex}`}

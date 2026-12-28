@@ -18,6 +18,7 @@ import type { GcodeFile } from "@/lib/creality/types";
 import { formatFileSize, gcodeDownloadUrl } from "@/lib/fs";
 import { Download, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { GcodeThumbnail } from "./gcode-thumbnail";
 
 /** Mounted while a file is being deleted; `isLocked` tracks live print state. */
 export function FileDeleteDialog({
@@ -56,11 +57,14 @@ export function FileDeleteDialog({
           </AlertDialogDescription>
         </AlertDialogHeader>
 
-        <div className="min-w-0 space-y-1 border border-border/60 p-2 text-xs">
-          <p className="font-medium break-all">{file.filename}</p>
-          <p className="text-muted-foreground">
-            {formatFileSize(file.size)} · <DateTime date={file.modified} />
-          </p>
+        <div className="flex min-w-0 items-center gap-3 border border-border/60 p-2 text-xs">
+          <GcodeThumbnail file={file} width={300} className="size-20" />
+          <div className="min-w-0 space-y-1">
+            <p className="font-medium break-all">{file.filename}</p>
+            <p className="text-muted-foreground">
+              {formatFileSize(file.size)} · <DateTime date={file.modified} />
+            </p>
+          </div>
         </div>
 
         {isLocked ? (
