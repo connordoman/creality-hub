@@ -26,6 +26,7 @@ interface PrinterSettingsContextValue {
   printerName: string | undefined;
   motorStepSizes: number[] | undefined;
   buildVolume: AppSettings["buildVolume"] | undefined;
+  filamentPrices: AppSettings["filamentPrices"] | undefined;
   isLoading: boolean;
   isSaving: boolean;
   error: Error | null;
@@ -66,6 +67,7 @@ export function PrinterSettingsProvider({ children }: { children: ReactNode }) {
       printerName: settingsQuery.data?.printerName,
       motorStepSizes: settingsQuery.data?.motorStepSizes,
       buildVolume: settingsQuery.data?.buildVolume,
+      filamentPrices: settingsQuery.data?.filamentPrices,
       isLoading: settingsQuery.isLoading,
       isSaving: saveMutation.isPending,
       error: settingsQuery.error,
@@ -77,6 +79,7 @@ export function PrinterSettingsProvider({ children }: { children: ReactNode }) {
       settingsQuery.data?.printerName,
       settingsQuery.data?.motorStepSizes,
       settingsQuery.data?.buildVolume,
+      settingsQuery.data?.filamentPrices,
       settingsQuery.isLoading,
       settingsQuery.error,
       saveMutation.isPending,

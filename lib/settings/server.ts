@@ -12,7 +12,9 @@ import {
   isValidMotorStepSizes,
   isValidPrinterHost,
   isValidPrinterName,
+  isValidFilamentPrices,
   normalizeBuildVolume,
+  normalizeFilamentPrices,
   normalizeMotorStepSizes,
   normalizePrinterHost,
   normalizePrinterName,
@@ -93,6 +95,7 @@ function getDefaultSettings(): AppSettings {
     printerName: getDefaultPrinterName(),
     motorStepSizes: getDefaultMotorStepSizes(),
     buildVolume: getDefaultBuildVolume(),
+    filamentPrices: { byType: {}, byName: {} },
   };
 }
 
@@ -113,9 +116,16 @@ export async function readSettings(): Promise<AppSettings> {
     const buildVolume = isValidBuildVolume(parsed.buildVolume)
       ? normalizeBuildVolume(parsed.buildVolume)
       : defaults.buildVolume;
+    const filamentPrices = normalizeFilamentPrices(parsed.filamentPrices);
 
     if (isValidPrinterHost(printerHost) && isValidPrinterName(printerName)) {
-      return { printerHost, printerName, motorStepSizes, buildVolume };
+      return {
+        printerHost,
+        printerName,
+        motorStepSizes,
+        buildVolume,
+        filamentPrices,
+      };
     }
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
@@ -142,6 +152,9 @@ export async function writeSettings(
   const buildVolume = normalizeBuildVolume(
     updates.buildVolume ?? existing.buildVolume,
   );
+  const filamentPrices = normalizeFilamentPrices(
+    updates.filamentPrices ?? existing.filamentPrices,
+  );
 
   if (!isValidPrinterHost(printerHost)) {
     throw new Error("Invalid printer host");
@@ -159,11 +172,16 @@ export async function writeSettings(
     throw new Error("Invalid build volume");
   }
 
+  if (!isValidFilamentPrices(filamentPrices)) {
+    throw new Error("Invalid filament prices");
+  }
+
   const normalized: AppSettings = {
     printerHost,
     printerName,
     motorStepSizes,
     buildVolume,
+    filamentPrices,
   };
   const dataDir = getDataDir();
   await fs.mkdir(dataDir, { recursive: true });
