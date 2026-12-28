@@ -40,6 +40,7 @@ async function query<T>(printerHost: string, path: string): Promise<T> {
 interface Listing {
   files: Omit<GcodeFile, "inUse">[];
   folderCount: number;
+  freeBytes: number | null;
 }
 
 async function fetchListing(printerHost: string): Promise<Listing> {
@@ -51,6 +52,7 @@ async function fetchListing(printerHost: string): Promise<Listing> {
       modified: number;
       permissions?: string;
     }[];
+    disk_usage?: { free?: number };
   }>(printerHost, "/server/files/directory?path=gcodes&extended=false");
 
   if (!Array.isArray(result.files)) {
@@ -72,6 +74,7 @@ async function fetchListing(printerHost: string): Promise<Listing> {
     folderCount: (result.dirs ?? []).filter(
       (dir) => !dir.dirname.startsWith("."),
     ).length,
+    freeBytes: result.disk_usage?.free ?? null,
   };
 }
 
@@ -142,7 +145,7 @@ async function fetchFilesInUse(printerHost: string): Promise<Set<string>> {
 export async function listGcodeFiles(
   printerHost: string,
 ): Promise<GcodeFileList> {
-  const [{ files, folderCount }, inUse] = await Promise.all([
+  const [{ files, folderCount, freeBytes }, inUse] = await Promise.all([
     fetchListing(printerHost),
     fetchFilesInUse(printerHost).catch(() => null),
   ]);
@@ -153,6 +156,7 @@ export async function listGcodeFiles(
       inUse: inUse?.has(file.filename) ?? false,
     })),
     folderCount,
+    freeBytes,
     canModify: inUse != null,
   };
 }

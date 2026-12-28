@@ -165,6 +165,8 @@ export interface GcodeFileList {
   files: GcodeFile[];
   /** Visible subfolders, whose contents are not listed. */
   folderCount: number;
+  /** Free space on the printer in bytes, or null when not reported. */
+  freeBytes: number | null;
   /** False when the print state is unknown, so no file is safe to change. */
   canModify: boolean;
 }

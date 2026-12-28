@@ -14,6 +14,15 @@ import {
 
 const ENDPOINT = "/api/printer/files/gcodes";
 
+export class GcodeRequestError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
 async function request<T>(method: string, body?: unknown): Promise<T> {
   const response = await fetch(ENDPOINT, {
     method,
@@ -22,7 +31,8 @@ async function request<T>(method: string, body?: unknown): Promise<T> {
   });
   const data = await response.json().catch(() => null);
   if (!response.ok) {
-    throw new Error(
+    throw new GcodeRequestError(
+      response.status,
       data?.error ?? `Printer file request failed (${response.status})`,
     );
   }
@@ -41,7 +51,7 @@ export function useGcodeFiles(status: PrintStatus) {
 }
 
 /** Refreshes on failure too: a refusal usually means the list is outdated. */
-function useRefreshFiles() {
+export function useRefreshFiles() {
   const queryClient = useQueryClient();
   return async () => {
     // Keyed by filename, which may now mean another file. They are not
@@ -61,11 +71,14 @@ function toRef({ filename, size, modified }: GcodeFileRef): GcodeFileRef {
   return { filename, size, modified };
 }
 
+export function deleteGcodeFile(file: GcodeFileRef) {
+  return request<{ filename: string }>("DELETE", toRef(file));
+}
+
 export function useDeleteGcodeFile() {
   const refresh = useRefreshFiles();
   return useMutation({
-    mutationFn: (file: GcodeFileRef) =>
-      request<{ filename: string }>("DELETE", toRef(file)),
+    mutationFn: deleteGcodeFile,
     retry: false,
     onSettled: refresh,
   });

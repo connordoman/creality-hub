@@ -28,11 +28,13 @@ import {
   ArrowUp,
   Download,
   FolderIcon,
+  ListChecks,
   Pencil,
   RefreshCw,
   Trash2,
 } from "lucide-react";
 import { useMemo, useState } from "react";
+import { FileBulkDeleteDialog } from "./file-bulk-delete-dialog";
 import { FileDeleteDialog } from "./file-delete-dialog";
 import { FileRenameDialog } from "./file-rename-dialog";
 
@@ -74,6 +76,7 @@ export function FileBrowser({
     type: "rename" | "delete";
     file: GcodeFile;
   } | null>(null);
+  const [isBulkDeleting, setIsBulkDeleting] = useState(false);
 
   // Live telemetry notices a new print before the file list is refetched.
   const activeFilename = BUSY_STATUSES.includes(status)
@@ -89,14 +92,20 @@ export function FileBrowser({
     [data, activeFilename],
   );
 
+  const sortedFiles = useMemo(
+    () =>
+      files.toSorted(
+        (a, b) => compareFiles(a, b, sort.key) * (sort.descending ? -1 : 1),
+      ),
+    [files, sort],
+  );
+
   const visibleFiles = useMemo(() => {
     const term = search.trim().toLowerCase();
-    return files
-      .filter(({ filename }) => filename.toLowerCase().includes(term))
-      .sort(
-        (a, b) => compareFiles(a, b, sort.key) * (sort.descending ? -1 : 1),
-      );
-  }, [files, search, sort]);
+    return sortedFiles.filter(({ filename }) =>
+      filename.toLowerCase().includes(term),
+    );
+  }, [sortedFiles, search]);
 
   // Deleting or searching can leave the current page past the end.
   const pageCount = Math.ceil(visibleFiles.length / pagination.pageSize);
@@ -235,7 +244,16 @@ export function FileBrowser({
               )}`
             : null}
         </CardDescription>
-        <CardAction>
+        <CardAction className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!canModify || files.length === 0}
+            onClick={() => setIsBulkDeleting(true)}
+          >
+            <ListChecks data-icon="inline-start" />
+            Bulk delete
+          </Button>
           <Button
             variant="outline"
             size="sm"
@@ -298,6 +316,14 @@ export function FileBrowser({
         ) : null}
       </CardContent>
 
+      {isBulkDeleting ? (
+        <FileBulkDeleteDialog
+          files={sortedFiles}
+          freeBytes={data?.freeBytes ?? null}
+          canModify={canModify}
+          onClose={() => setIsBulkDeleting(false)}
+        />
+      ) : null}
       {dialog?.type === "rename" ? (
         <FileRenameDialog
           file={dialog.file}
