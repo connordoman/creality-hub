@@ -161,6 +161,19 @@ export interface GcodeFile extends GcodeFileRef {
   inUse: boolean;
 }
 
+export interface GcodeFileDetails extends GcodeFileRef {
+  /** Material types, such as PLA. Empty when the slicer did not record any. */
+  materials: string[];
+  /** Unix seconds when it was last printed, or null when there is no record. */
+  lastPrinted: number | null;
+}
+
+export interface GcodeFileDetailsList {
+  files: GcodeFileDetails[];
+  /** Unix seconds of the oldest known print. Earlier ones are not recorded. */
+  historyStart: number | null;
+}
+
 export interface GcodeFileList {
   files: GcodeFile[];
   /** Visible subfolders, whose contents are not listed. */

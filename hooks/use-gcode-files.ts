@@ -1,6 +1,7 @@
 "use client";
 
 import type {
+  GcodeFileDetailsList,
   GcodeFileList,
   GcodeFileRef,
   PrintStatus,
@@ -23,8 +24,12 @@ export class GcodeRequestError extends Error {
   }
 }
 
-async function request<T>(method: string, body?: unknown): Promise<T> {
-  const response = await fetch(ENDPOINT, {
+async function request<T>(
+  method: string,
+  body?: unknown,
+  url = ENDPOINT,
+): Promise<T> {
+  const response = await fetch(url, {
     method,
     headers: body ? { "Content-Type": "application/json" } : undefined,
     body: body ? JSON.stringify(body) : undefined,
@@ -50,6 +55,18 @@ export function useGcodeFiles(status: PrintStatus) {
   });
 }
 
+/** Materials and last prints, which take the printer longer to gather. */
+export function useGcodeFileDetails(status: PrintStatus) {
+  return useQuery({
+    queryKey: ["gcode-file-details", status],
+    queryFn: () =>
+      request<GcodeFileDetailsList>("GET", undefined, `${ENDPOINT}/details`),
+    placeholderData: keepPreviousData,
+    staleTime: 60_000,
+    refetchOnWindowFocus: true,
+  });
+}
+
 /** Refreshes on failure too: a refusal usually means the list is outdated. */
 export function useRefreshFiles() {
   const queryClient = useQueryClient();
@@ -63,6 +80,7 @@ export function useRefreshFiles() {
       });
     }
     void queryClient.invalidateQueries({ queryKey: ["print-history"] });
+    void queryClient.invalidateQueries({ queryKey: ["gcode-file-details"] });
     await queryClient.invalidateQueries({ queryKey: ["gcode-files"] });
   };
 }

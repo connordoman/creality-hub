@@ -20,6 +20,7 @@ import {
 } from "@/hooks/use-bulk-delete-gcode-files";
 import type { GcodeFile } from "@/lib/creality/types";
 import { formatFileSize } from "@/lib/fs";
+import { modifiedTime } from "@/lib/gcode/file-table";
 import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import { GcodeThumbnail } from "./gcode-thumbnail";
@@ -68,14 +69,19 @@ function RunSummary({ run }: { run: BulkDeleteRun }) {
   );
 }
 
-/** Mounted while open. `files` is every file, in the order to list them. */
+/**
+ * Mounted while open. `files` is every file, in the order to list them, and
+ * `filteredFiles` those matching the table's filters, or null without any.
+ */
 export function FileBulkDeleteDialog({
   files,
+  filteredFiles,
   freeBytes,
   canModify,
   onClose,
 }: {
   files: GcodeFile[];
+  filteredFiles: GcodeFile[] | null;
   freeBytes: number | null;
   canModify: boolean;
   onClose: () => void;
@@ -84,6 +90,7 @@ export function FileBulkDeleteDialog({
     new Map(),
   );
   const [search, setSearch] = useState("");
+  const [onlyFiltered, setOnlyFiltered] = useState(true);
   const [isConfirming, setIsConfirming] = useState(false);
   const { run, start, stop } = useBulkDeleteGcodeFiles();
 
@@ -105,7 +112,9 @@ export function FileBulkDeleteDialog({
   const selectedSize = totalSize(selected);
 
   const term = search.trim().toLowerCase();
-  const visible = files.filter(({ filename }) =>
+  const isNarrowed = filteredFiles != null && onlyFiltered;
+  const listed = isNarrowed ? filteredFiles : files;
+  const visible = listed.filter(({ filename }) =>
     filename.toLowerCase().includes(term),
   );
   const visibleSelectable = visible.filter(isSelectable);
@@ -254,6 +263,15 @@ export function FileBulkDeleteDialog({
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
+            {filteredFiles ? (
+              <label className="flex items-center gap-3">
+                <Checkbox
+                  checked={onlyFiltered}
+                  onCheckedChange={setOnlyFiltered}
+                />
+                {`Only show the ${countFiles(filteredFiles.length)} matching the table's filters`}
+              </label>
+            ) : null}
             <div>
               <label className="flex items-center gap-3 border border-b-0 border-border/60 p-2 font-medium">
                 <Checkbox
@@ -264,7 +282,7 @@ export function FileBulkDeleteDialog({
                     setSelected(visibleSelectable, checked)
                   }
                 />
-                {term
+                {term || isNarrowed
                   ? `Select ${visibleSelectable.length} matching`
                   : `Select all ${visibleSelectable.length}`}
               </label>
@@ -284,10 +302,13 @@ export function FileBulkDeleteDialog({
                         <span className="block font-medium break-all">
                           {file.filename}
                         </span>
-                        <DateTime
-                          date={file.modified}
-                          className="text-muted-foreground"
-                        />
+                        <span className="text-muted-foreground">
+                          {modifiedTime(file) != null ? (
+                            <DateTime date={file.modified} />
+                          ) : (
+                            "Unknown date"
+                          )}
+                        </span>
                       </span>
                       {file.inUse ? (
                         <Badge variant="secondary">In use</Badge>
@@ -309,7 +330,7 @@ export function FileBulkDeleteDialog({
               <p>
                 {countFiles(selected.length)} selected
                 {hiddenSelectedCount > 0
-                  ? `, including ${hiddenSelectedCount} hidden by the search`
+                  ? `, including ${hiddenSelectedCount} not shown above`
                   : null}
               </p>
               {storage}

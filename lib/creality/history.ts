@@ -31,7 +31,7 @@ export function readMetadataNumber(
  * OrcaSlicer joins multi-material profile names as `A";"B` and types as
  * `A;B`; single values come through as plain strings.
  */
-function splitNames(value: unknown): string[] {
+export function splitNames(value: unknown): string[] {
   if (typeof value !== "string" || value.trim() === "") return [];
   return value
     .split(/"?\s*;\s*"?/)

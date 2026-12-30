@@ -21,7 +21,7 @@ export class GcodeFileError extends Error {
   }
 }
 
-async function query<T>(printerHost: string, path: string): Promise<T> {
+export async function queryPrinter<T>(printerHost: string, path: string): Promise<T> {
   const response = await fetch(moonrakerUrl(printerHost, path), {
     headers: { Accept: "application/json" },
     cache: "no-store",
@@ -44,7 +44,7 @@ interface Listing {
 }
 
 async function fetchListing(printerHost: string): Promise<Listing> {
-  const result = await query<{
+  const result = await queryPrinter<{
     dirs?: { dirname: string }[];
     files?: {
       filename: string;
@@ -87,7 +87,7 @@ function basename(path: string): string {
  * determined, so that callers never mistake "unknown" for "not in use".
  */
 async function fetchFilesInUse(printerHost: string): Promise<Set<string>> {
-  const { status } = await query<{
+  const { status } = await queryPrinter<{
     status?: {
       print_stats?: { state?: string; filename?: string };
       virtual_sdcard?: { file_path?: string | null; is_active?: boolean };
@@ -169,7 +169,7 @@ export async function listGcodeFiles(
 async function getPathEncoder(
   printerHost: string,
 ): Promise<(filename: string) => string> {
-  const info = await query<{ nexusp_version?: string }>(
+  const info = await queryPrinter<{ nexusp_version?: string }>(
     printerHost,
     "/server/info",
   );

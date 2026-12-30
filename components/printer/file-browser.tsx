@@ -14,13 +14,26 @@ import {
 import { DataTable } from "@/components/ui/data-table";
 import { DateTime } from "@/components/ui/datetime";
 import { Input } from "@/components/ui/input";
-import { useGcodeFiles } from "@/hooks/use-gcode-files";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useGcodeFileDetails, useGcodeFiles } from "@/hooks/use-gcode-files";
 import type {
   GcodeFile,
   PrinterTelemetry,
   PrintStatus,
 } from "@/lib/creality/types";
 import { formatFileName, formatFileSize, gcodeDownloadUrl } from "@/lib/fs";
+import {
+  compareFiles,
+  hasFilters,
+  matchesFilters,
+  modifiedTime,
+  NO_FILTERS,
+  toFileRows,
+  type FileFilters,
+  type FileRow,
+  type FileSort,
+  type FileSortKey,
+} from "@/lib/gcode/file-table";
 import { cn } from "@/lib/utils";
 import type { ColumnDef, PaginationState } from "@tanstack/react-table";
 import {
@@ -36,21 +49,9 @@ import {
 import { useMemo, useState } from "react";
 import { FileBulkDeleteDialog } from "./file-bulk-delete-dialog";
 import { FileDeleteDialog } from "./file-delete-dialog";
+import { FileFilterBar } from "./file-filters";
 import { FileRenameDialog } from "./file-rename-dialog";
 import { GcodeThumbnailPreview } from "./gcode-thumbnail";
-
-type SortKey = "filename" | "size" | "modified";
-
-interface Sort {
-  key: SortKey;
-  descending: boolean;
-}
-
-function compareFiles(a: GcodeFile, b: GcodeFile, key: SortKey): number {
-  return key === "filename"
-    ? a.filename.localeCompare(b.filename, undefined, { numeric: true })
-    : a[key] - b[key];
-}
 
 const BUSY_STATUSES: PrintStatus[] = [
   "processing",
@@ -66,9 +67,15 @@ export function FileBrowser({
   status: PrintStatus;
   telemetry: PrinterTelemetry;
 }) {
-  const { data, isLoading, isFetching, error, refetch } = useGcodeFiles(status);
+  const { data, isLoading, isFetching, error, refetch, dataUpdatedAt } =
+    useGcodeFiles(status);
+  const details = useGcodeFileDetails(status);
   const [search, setSearch] = useState("");
-  const [sort, setSort] = useState<Sort>({ key: "modified", descending: true });
+  const [sort, setSort] = useState<FileSort>({
+    key: "modified",
+    descending: true,
+  });
+  const [filters, setFilters] = useState<FileFilters>(NO_FILTERS);
   const [pagination, setPagination] = useState<PaginationState>({
     pageIndex: 0,
     pageSize: 10,
@@ -86,27 +93,36 @@ export function FileBrowser({
 
   const files = useMemo(
     () =>
-      (data?.files ?? []).map((file) => ({
+      toFileRows(data?.files ?? [], details.data?.files).map((file) => ({
         ...file,
         inUse: file.inUse || file.filename === activeFilename,
       })),
-    [data, activeFilename],
+    [data, details.data, activeFilename],
   );
 
   const sortedFiles = useMemo(
-    () =>
-      files.toSorted(
-        (a, b) => compareFiles(a, b, sort.key) * (sort.descending ? -1 : 1),
-      ),
+    () => files.toSorted((a, b) => compareFiles(a, b, sort)),
     [files, sort],
+  );
+
+  const materials = useMemo(
+    () => [...new Set(files.flatMap((file) => file.materials ?? []))].sort(),
+    [files],
+  );
+
+  const isFiltered = hasFilters(filters);
+  const filteredFiles = useMemo(
+    () =>
+      sortedFiles.filter((file) => matchesFilters(file, filters, dataUpdatedAt)),
+    [sortedFiles, filters, dataUpdatedAt],
   );
 
   const visibleFiles = useMemo(() => {
     const term = search.trim().toLowerCase();
-    return sortedFiles.filter(({ filename }) =>
+    return filteredFiles.filter(({ filename }) =>
       filename.toLowerCase().includes(term),
     );
-  }, [sortedFiles, search]);
+  }, [filteredFiles, search]);
 
   // Deleting or searching can leave the current page past the end.
   const pageCount = Math.ceil(visibleFiles.length / pagination.pageSize);
@@ -114,9 +130,11 @@ export function FileBrowser({
   const pageStart = pageIndex * pagination.pageSize;
 
   const canModify = data?.canModify ?? false;
+  const areDetailsLoading = details.isLoading;
+  const historyStart = details.data?.historyStart ?? null;
 
-  const columns = useMemo<ColumnDef<GcodeFile>[]>(() => {
-    const sortableHeader = (key: SortKey, label: string) => {
+  const columns = useMemo<ColumnDef<FileRow>[]>(() => {
+    const sortableHeader = (key: FileSortKey, label: string) => {
       const isActive = sort.key === key;
       const Arrow = sort.descending ? ArrowDown : ArrowUp;
       return (
@@ -132,7 +150,9 @@ export function FileBrowser({
           onClick={() => {
             setSort({
               key,
-              descending: isActive ? !sort.descending : key !== "filename",
+              descending: isActive
+                ? !sort.descending
+                : key !== "filename" && key !== "materials",
             });
             setPagination((current) => ({ ...current, pageIndex: 0 }));
           }}
@@ -142,6 +162,14 @@ export function FileBrowser({
         </Button>
       );
     };
+
+    const detailsPlaceholder = areDetailsLoading ? (
+      <Skeleton className="h-4 w-16" />
+    ) : (
+      <span className="text-muted-foreground" title="Not available">
+        —
+      </span>
+    );
 
     return [
       {
@@ -165,6 +193,12 @@ export function FileBrowser({
         ),
       },
       {
+        accessorKey: "materials",
+        header: () => sortableHeader("materials", "Material"),
+        cell: ({ row: { original: file } }) =>
+          file.materials?.join(", ") || detailsPlaceholder,
+      },
+      {
         accessorKey: "size",
         header: () => sortableHeader("size", "Size"),
         cell: ({ row }) => (
@@ -176,7 +210,31 @@ export function FileBrowser({
       {
         accessorKey: "modified",
         header: () => sortableHeader("modified", "Modified"),
-        cell: ({ row }) => <DateTime date={row.original.modified} />,
+        cell: ({ row: { original: file } }) => {
+          const modified = modifiedTime(file);
+          return modified != null ? (
+            <DateTime date={modified} />
+          ) : (
+            <span
+              className="text-muted-foreground"
+              title="The printer's clock was not set when this file was written"
+            >
+              Unknown
+            </span>
+          );
+        },
+      },
+      {
+        accessorKey: "lastPrinted",
+        header: () => sortableHeader("lastPrinted", "Last printed"),
+        cell: ({ row: { original: file } }) =>
+          file.lastPrinted === undefined ? (
+            detailsPlaceholder
+          ) : file.lastPrinted === null ? (
+            <span className="text-muted-foreground">No record</span>
+          ) : (
+            <DateTime date={file.lastPrinted} />
+          ),
       },
       {
         id: "actions",
@@ -223,7 +281,7 @@ export function FileBrowser({
         },
       },
     ];
-  }, [sort, canModify]);
+  }, [sort, canModify, areDetailsLoading]);
 
   const isDialogFileLocked =
     dialog != null &&
@@ -260,11 +318,16 @@ export function FileBrowser({
             variant="outline"
             size="sm"
             disabled={isFetching}
-            onClick={() => void refetch()}
+            onClick={() => {
+              void refetch();
+              void details.refetch();
+            }}
           >
             <RefreshCw
               data-icon="inline-start"
-              className={cn(isFetching && "animate-spin")}
+              className={cn(
+                (isFetching || details.isFetching) && "animate-spin",
+              )}
             />
             Refresh
           </Button>
@@ -286,17 +349,49 @@ export function FileBrowser({
           </Alert>
         ) : null}
 
-        <Input
-          type="search"
-          className="max-w-sm"
-          placeholder="Search files"
-          aria-label="Search files"
-          value={search}
-          onChange={(event) => {
-            setSearch(event.target.value);
-            setPagination((current) => ({ ...current, pageIndex: 0 }));
-          }}
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <Input
+            type="search"
+            className="max-w-xs"
+            placeholder="Search files"
+            aria-label="Search files"
+            value={search}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setPagination((current) => ({ ...current, pageIndex: 0 }));
+            }}
+          />
+          <FileFilterBar
+            filters={filters}
+            materials={materials}
+            hasDetails={details.data != null}
+            onChange={(next) => {
+              setFilters(next);
+              setPagination((current) => ({ ...current, pageIndex: 0 }));
+            }}
+          />
+        </div>
+
+        {isFiltered || search ? (
+          <p className="text-xs text-muted-foreground" role="status">
+            {visibleFiles.length} of {files.length} files match ·{" "}
+            {formatFileSize(
+              visibleFiles.reduce((total, { size }) => total + size, 0),
+            )}
+          </p>
+        ) : null}
+        {data && details.error ? (
+          <p className="text-xs text-destructive">
+            Materials and last prints could not be loaded:{" "}
+            {details.error.message}
+          </p>
+        ) : null}
+        {filters.printed === "never" && historyStart != null ? (
+          <p className="text-xs text-muted-foreground">
+            Print history starts <DateTime date={historyStart} />. Files printed
+            before then can also show up here.
+          </p>
+        ) : null}
 
         <DataTable
           columns={columns}
@@ -308,7 +403,9 @@ export function FileBrowser({
           isLoading={isLoading}
           fillEmptyRows
           rowClassName="h-[57px]"
-          emptyMessage={search ? "No matching files." : "No files found."}
+          emptyMessage={
+            search || isFiltered ? "No matching files." : "No files found."
+          }
         />
 
         {data && data.folderCount > 0 ? (
@@ -322,6 +419,7 @@ export function FileBrowser({
       {isBulkDeleting ? (
         <FileBulkDeleteDialog
           files={sortedFiles}
+          filteredFiles={isFiltered ? filteredFiles : null}
           freeBytes={data?.freeBytes ?? null}
           canModify={canModify}
           onClose={() => setIsBulkDeleting(false)}
