@@ -25,6 +25,7 @@ import { useIsHydrated } from "@/hooks/use-is-hydrated";
 import { usePrintMetadata } from "@/hooks/use-print-metadata";
 import { formatFileName } from "@/lib/fs";
 import {
+  ArrowRightIcon,
   ClockIcon,
   LayersIcon,
   PauseIcon,
@@ -214,8 +215,81 @@ export function StatusCard({
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-2 flex-1 flex flex-col justify-between">
-        <div className="flex flex-row items-center justify-between">
-          <p className="font-medium text-left">
+        <Field className="space-y-2">
+          <FieldLabel
+            htmlFor="print-progress"
+            className="flex-col items-start gap-0"
+          >
+            <span className="text-muted-foreground">Progress</span>
+            <span className="text-xl font-bold">{Math.round(progress)}%</span>
+          </FieldLabel>
+          <Progress
+            id="print-progress"
+            value={progress}
+            indications={gcodeAnalysis?.pauses.map((pause) => ({
+              percentage: pause.percentage,
+              variant:
+                pause.reason === "filament-change" ? "secondary" : "outline",
+              title:
+                pause.reason === "filament-change"
+                  ? "Filament change"
+                  : "Pause",
+              label: (
+                <>
+                  {pause.reason === "filament-change" ? (
+                    <SpoolIcon className="size" />
+                  ) : (
+                    <PauseIcon className="size" />
+                  )}
+                  <span>{Math.floor(pause.percentage)}%</span>
+                </>
+              ),
+            }))}
+            className=""
+          />
+        </Field>
+
+        {showTimeRange ? (
+          <div className="flex gap-2 text-sm text-muted-foreground flex-row items-center justify-center mt-1">
+            <p aria-label="Print start time">
+              {/* <ClockFadingIcon className="size-4 inline-block mr-1 mb-0.5" /> */}
+              {isHydrated ? timeRange?.start : "\u2014"}
+            </p>
+            <ArrowRightIcon className="size-3" />
+            <p aria-label="Print end time">
+              {/* <ClockCheckIcon
+                className="size-4 inline-block mr-1 mb-0.5"
+                checkColor="oklch(0.627 0.194 149.214)"
+              /> */}
+              {isHydrated ? `${timeRange?.end}` : "\u2014"}
+            </p>
+          </div>
+        ) : null}
+
+        <div className="flex justify-between text-sm">
+          <div>
+            <p className="text-muted-foreground">Elapsed</p>
+            <Duration
+              duration={isLivePrint ? elapsedSeconds : 0}
+              className="font-medium text-xl"
+              realTime={isLivePrint}
+            />
+          </div>
+          <div>
+            <p className="text-muted-foreground text-right">Remaining</p>
+            <Duration
+              duration={isLivePrint ? remainingSeconds : 0}
+              className="font-medium text-xl text-right"
+              realTime={isLivePrint}
+              countDown
+            />
+          </div>
+        </div>
+      </CardContent>
+      <CardFooter className="flex-col items-start gap-1.5">
+        <span className="text-muted-foreground">Print Details</span>
+        <div className="flex flex-row items-center justify-between flex-1 w-full">
+          <p className=" text-left">
             <span className="whitespace-nowrap">
               <SpoolIcon className="size-3 inline-block mr-1 mb-0.5" />
               {expectedLength?.value?.toFixed(2) ?? "\u2014"}{" "}
@@ -242,73 +316,7 @@ export function StatusCard({
             </span>
           </p>
         </div>
-        <Field className="space-y-2">
-          <FieldLabel htmlFor="print-progress">
-            <span className="text-muted-foreground">Progress</span>
-            <span className="ml-auto">{Math.round(progress)}%</span>
-          </FieldLabel>
-          <Progress
-            id="print-progress"
-            value={progress}
-            indications={gcodeAnalysis?.pauses.map((pause) => ({
-              percentage: pause.percentage,
-              variant:
-                pause.reason === "filament-change" ? "secondary" : "outline",
-              title:
-                pause.reason === "filament-change"
-                  ? "Filament change"
-                  : "Pause",
-              label: (
-                <>
-                  {pause.reason === "filament-change" ? (
-                    <SpoolIcon className="size" />
-                  ) : (
-                    <PauseIcon className="size" />
-                  )}
-                  <span>{Math.floor(pause.percentage)}%</span>
-                </>
-              ),
-            }))}
-            className="h-3"
-          />
-        </Field>
-
-        {showTimeRange ? (
-          <div className="flex gap-1 text-sm text-muted-foreground flex-row items-center justify-between mt-1">
-            <p aria-label="Print start time">
-              <ClockFadingIcon className="size-4 inline-block mr-1 mb-0.5" />
-              {isHydrated ? timeRange?.start : "\u2014"}
-            </p>
-            <p aria-label="Print end time">
-              <ClockCheckIcon
-                className="size-4 inline-block mr-1 mb-0.5"
-                checkColor="oklch(0.627 0.194 149.214)"
-              />
-              {isHydrated ? `${timeRange?.end}` : "\u2014"}
-            </p>
-          </div>
-        ) : null}
-
-        <div className="flex justify-between text-sm">
-          <div>
-            <p className="text-muted-foreground">Elapsed</p>
-            <Duration
-              duration={isLivePrint ? elapsedSeconds : 0}
-              className="font-medium text-xl"
-              realTime={isLivePrint}
-            />
-          </div>
-          <div>
-            <p className="text-muted-foreground text-right">Remaining</p>
-            <Duration
-              duration={isLivePrint ? remainingSeconds : 0}
-              className="font-medium text-xl text-right"
-              realTime={isLivePrint}
-              countDown
-            />
-          </div>
-        </div>
-      </CardContent>
+      </CardFooter>
     </Card>
   );
 }

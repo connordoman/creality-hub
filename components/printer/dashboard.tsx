@@ -81,39 +81,42 @@ export function Dashboard() {
         </div>
       </header>
 
-      <div className="flex flex-col lg:grid gap-4 md:gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
-        <CameraViewer
-          className="row-span-2 col-start-1 lg:col-span-1 lg:col-start-2 lg:row-start-1"
-          telemetry={telemetry}
-          commandContext={commandContext}
-          isConnected={isConnected}
-          onStreamChange={setCameraStream}
-        />
-        <StatusCard
-          status={status}
-          telemetry={telemetry}
-          elapsedSeconds={elapsedSeconds}
-          remainingSeconds={remainingSeconds}
-        />
-        <div className="flex flex-col gap-4 md:gap-6">
-          <PrintControls
+      <div className="flex flex-row items-start gap-6">
+        <div className="flex flex-col basis-2/5 gap-6">
+          <StatusCard
             status={status}
-            onCommand={sendCommand}
-            className="self-start"
-          />
-          <TemperatureCard
             telemetry={telemetry}
-            filamentType={(gcodeAnalysis?.filamentType as string) ?? null}
+            elapsedSeconds={elapsedSeconds}
+            remainingSeconds={remainingSeconds}
+          />
+          <div className="flex flex-col gap-4 md:gap-6">
+            <PrintControls
+              status={status}
+              onCommand={sendCommand}
+              className="self-start"
+            />
+            <TemperatureCard
+              telemetry={telemetry}
+              filamentType={(gcodeAnalysis?.filamentType as string) ?? null}
+            />
+          </div>
+          <MotorControls
+            telemetry={telemetry}
+            commandContext={commandContext}
+            isConnected={isConnected}
+            className="col-span-1"
           />
         </div>
-
-        <MotorControls
-          telemetry={telemetry}
-          commandContext={commandContext}
-          isConnected={isConnected}
-          className="col-span-1"
-        />
-        <GcodeViewerCard telemetry={telemetry} status={status} />
+        <div className="flex flex-col basis-3/5 gap-6">
+          <CameraViewer
+            className=""
+            telemetry={telemetry}
+            commandContext={commandContext}
+            isConnected={isConnected}
+            onStreamChange={setCameraStream}
+          />
+          <GcodeViewerCard telemetry={telemetry} status={status} />
+        </div>
       </div>
 
       <Separator />
