@@ -19,6 +19,7 @@ A self-hostable web UI for Creality 3D printers.
 - View camera feed
 - Nozzle, bed, and chamber temperatures
 - Material-aware chamber temperature warnings
+- Start prints from the file browser, with a camera check first
 - Pause/resume/stop prints
 - Toggle built-in chamber light
 - [PWA](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps) support

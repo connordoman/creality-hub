@@ -16,11 +16,9 @@ import { DateTime } from "@/components/ui/datetime";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useGcodeFileDetails, useGcodeFiles } from "@/hooks/use-gcode-files";
-import type {
-  GcodeFile,
-  PrinterTelemetry,
-  PrintStatus,
-} from "@/lib/creality/types";
+import type { PrinterCommandContext } from "@/hooks/use-printer-command";
+import { getNotReadyReason } from "@/lib/creality/print-readiness";
+import type { PrinterTelemetry, PrintStatus } from "@/lib/creality/types";
 import { formatFileName, formatFileSize, gcodeDownloadUrl } from "@/lib/fs";
 import {
   compareFiles,
@@ -43,6 +41,7 @@ import {
   FolderIcon,
   ListChecks,
   Pencil,
+  Printer,
   RefreshCw,
   Trash2,
 } from "lucide-react";
@@ -50,6 +49,7 @@ import { useMemo, useState } from "react";
 import { FileBulkDeleteDialog } from "./file-bulk-delete-dialog";
 import { FileDeleteDialog } from "./file-delete-dialog";
 import { FileFilterBar } from "./file-filters";
+import { FilePrintDialog } from "./file-print-dialog";
 import { FileRenameDialog } from "./file-rename-dialog";
 import { GcodeThumbnailPreview } from "./gcode-thumbnail";
 
@@ -63,9 +63,14 @@ const BUSY_STATUSES: PrintStatus[] = [
 export function FileBrowser({
   status,
   telemetry,
+  commandContext,
+  cameraStream,
 }: {
   status: PrintStatus;
   telemetry: PrinterTelemetry;
+  commandContext: PrinterCommandContext;
+  /** The dashboard's camera stream, or null without one. */
+  cameraStream: MediaStream | null;
 }) {
   const { data, isLoading, isFetching, error, refetch, dataUpdatedAt } =
     useGcodeFiles(status);
@@ -81,10 +86,16 @@ export function FileBrowser({
     pageSize: 10,
   });
   const [dialog, setDialog] = useState<{
-    type: "rename" | "delete";
-    file: GcodeFile;
+    type: "print" | "rename" | "delete";
+    file: FileRow;
   } | null>(null);
   const [isBulkDeleting, setIsBulkDeleting] = useState(false);
+
+  const notReadyReason =
+    status === "disconnected"
+      ? "The printer is not connected."
+      : getNotReadyReason(telemetry);
+  const canPrint = notReadyReason === null;
 
   // Live telemetry notices a new print before the file list is refetched.
   const activeFilename = BUSY_STATUSES.includes(status)
@@ -113,7 +124,9 @@ export function FileBrowser({
   const isFiltered = hasFilters(filters);
   const filteredFiles = useMemo(
     () =>
-      sortedFiles.filter((file) => matchesFilters(file, filters, dataUpdatedAt)),
+      sortedFiles.filter((file) =>
+        matchesFilters(file, filters, dataUpdatedAt),
+      ),
     [sortedFiles, filters, dataUpdatedAt],
   );
 
@@ -243,6 +256,17 @@ export function FileBrowser({
           const isDisabled = !canModify || !file.writable || file.inUse;
           return (
             <div className="flex justify-end gap-1">
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                disabled={!canPrint}
+                aria-label={`Print ${file.filename}`}
+                title="Print"
+                onClick={() => setDialog({ type: "print", file })}
+                className="text-primary hover:text-primary"
+              >
+                <Printer />
+              </Button>
               <a
                 href={gcodeDownloadUrl(file.filename)}
                 download={file.filename}
@@ -281,7 +305,7 @@ export function FileBrowser({
         },
       },
     ];
-  }, [sort, canModify, areDetailsLoading]);
+  }, [sort, canModify, canPrint, areDetailsLoading]);
 
   const isDialogFileLocked =
     dialog != null &&
@@ -347,6 +371,12 @@ export function FileBrowser({
               is known to be safe to change.
             </AlertDescription>
           </Alert>
+        ) : null}
+
+        {notReadyReason ? (
+          <p className="text-xs text-muted-foreground">
+            Printing is unavailable: {notReadyReason}
+          </p>
         ) : null}
 
         <div className="flex flex-wrap items-center gap-2">
@@ -423,6 +453,16 @@ export function FileBrowser({
           freeBytes={data?.freeBytes ?? null}
           canModify={canModify}
           onClose={() => setIsBulkDeleting(false)}
+        />
+      ) : null}
+      {dialog?.type === "print" ? (
+        <FilePrintDialog
+          file={dialog.file}
+          notReadyReason={notReadyReason}
+          telemetry={telemetry}
+          commandContext={commandContext}
+          cameraStream={cameraStream}
+          onClose={() => setDialog(null)}
         />
       ) : null}
       {dialog?.type === "rename" ? (

@@ -37,13 +37,13 @@ export async function queryPrinter<T>(printerHost: string, path: string): Promis
   return data.result;
 }
 
-interface Listing {
+export interface Listing {
   files: Omit<GcodeFile, "inUse">[];
   folderCount: number;
   freeBytes: number | null;
 }
 
-async function fetchListing(printerHost: string): Promise<Listing> {
+export async function fetchListing(printerHost: string): Promise<Listing> {
   const result = await queryPrinter<{
     dirs?: { dirname: string }[];
     files?: {
@@ -80,6 +80,33 @@ async function fetchListing(printerHost: string): Promise<Listing> {
 
 function basename(path: string): string {
   return path.slice(path.lastIndexOf("/") + 1);
+}
+
+const STARTING_FILE_TTL_MS = 5 * 60_000;
+
+// Route handlers can be bundled separately, hence globalThis.
+const stateKey = Symbol.for("creality-hub.gcode-files.state");
+const globalStore = globalThis as typeof globalThis & {
+  [stateKey]?: {
+    lock: Promise<unknown>;
+    starting: { printerHost: string; filename: string; until: number } | null;
+  };
+};
+const shared = (globalStore[stateKey] ??= {
+  lock: Promise.resolve(),
+  starting: null,
+});
+
+/**
+ * Protects a file whose print was just started. The printer spends a minute or
+ * more preparing before it reports which file it is going to print.
+ */
+export function markFileStarting(printerHost: string, filename: string): void {
+  shared.starting = {
+    printerHost,
+    filename,
+    until: Date.now() + STARTING_FILE_TTL_MS,
+  };
 }
 
 /**
@@ -120,6 +147,12 @@ async function fetchFilesInUse(printerHost: string): Promise<Set<string>> {
         "Printer is busy but did not report which file it is using",
       );
     }
+    shared.starting = null;
+  } else if (
+    shared.starting?.printerHost === printerHost &&
+    shared.starting.until > Date.now()
+  ) {
+    inUse.add(shared.starting.filename);
   }
 
   const response = await fetch(
@@ -233,20 +266,17 @@ function callRpc(
 }
 
 // Changes run one at a time so that one cannot invalidate another's checks.
-// Route handlers can be bundled separately, hence globalThis.
-const lockKey = Symbol.for("creality-hub.gcode-files.lock");
-const globalStore = globalThis as typeof globalThis & {
-  [lockKey]?: Promise<unknown>;
-};
-
-function runExclusive<T>(task: () => Promise<T>): Promise<T> {
-  const run = (globalStore[lockKey] ?? Promise.resolve()).then(task);
-  globalStore[lockKey] = run.catch(() => undefined);
+export function runExclusive<T>(task: () => Promise<T>): Promise<T> {
+  const run = shared.lock.then(task);
+  shared.lock = run.catch(() => undefined);
   return run;
 }
 
-/** Checks that the file is the one the user saw and may be changed. */
-function assertModifiable(files: Listing["files"], ref: GcodeFileRef): void {
+/** Checks that the file is still the one the user saw. */
+export function assertCurrent(
+  files: Listing["files"],
+  ref: GcodeFileRef,
+): Listing["files"][number] {
   const file = files.find(({ filename }) => filename === ref.filename);
   if (!file) {
     throw new GcodeFileError(404, "This file is no longer on the printer");
@@ -257,7 +287,12 @@ function assertModifiable(files: Listing["files"], ref: GcodeFileRef): void {
       "This file has changed since the list was loaded. Check it and try again.",
     );
   }
-  if (!file.writable) {
+  return file;
+}
+
+/** Checks that the file is the one the user saw and may be changed. */
+function assertModifiable(files: Listing["files"], ref: GcodeFileRef): void {
+  if (!assertCurrent(files, ref).writable) {
     throw new GcodeFileError(403, "This file cannot be changed");
   }
 }

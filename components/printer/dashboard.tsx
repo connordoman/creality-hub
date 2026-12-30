@@ -19,6 +19,7 @@ import MotorControls from "./motor-controls/motor-controls";
 import { Separator } from "../ui/separator";
 import { GcodeViewerCard } from "./gcode-viewer-card";
 import { VersionNumber } from "../ui/version-number";
+import { useState } from "react";
 
 export function Dashboard() {
   const { printerHost, printerName, isLoading, error } = usePrinterSettings();
@@ -31,6 +32,8 @@ export function Dashboard() {
     sendCommand,
     commandContext,
   } = usePrinter(printerHost);
+
+  const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
 
   useRefetchPrintHistoryOnPrintStart(status);
 
@@ -84,6 +87,7 @@ export function Dashboard() {
           telemetry={telemetry}
           commandContext={commandContext}
           isConnected={isConnected}
+          onStreamChange={setCameraStream}
         />
         <StatusCard
           status={status}
@@ -114,7 +118,12 @@ export function Dashboard() {
 
       <Separator />
 
-      <FileBrowser status={status} telemetry={telemetry} />
+      <FileBrowser
+        status={status}
+        telemetry={telemetry}
+        commandContext={commandContext}
+        cameraStream={cameraStream}
+      />
 
       <PrintHistory />
 

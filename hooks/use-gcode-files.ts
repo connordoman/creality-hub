@@ -14,6 +14,7 @@ import {
 } from "@tanstack/react-query";
 
 const ENDPOINT = "/api/printer/files/gcodes";
+const PRINT_URL = "/api/printer/print";
 
 export class GcodeRequestError extends Error {
   constructor(
@@ -113,6 +114,40 @@ export function useRenameGcodeFile() {
       newFilename: string;
     }) =>
       request<{ filename: string }>("PATCH", { ...toRef(file), newFilename }),
+    retry: false,
+    onSettled: refresh,
+  });
+}
+
+/** Readiness beyond the live telemetry, such as whether filament is loaded. */
+export function usePrintReadiness() {
+  return useQuery({
+    queryKey: ["print-readiness"],
+    queryFn: () =>
+      request<{ notReadyReason: string | null }>("GET", undefined, PRINT_URL),
+    refetchInterval: 3_000,
+    // An earlier answer says nothing about now.
+    gcTime: 0,
+    retry: false,
+  });
+}
+
+export function useStartPrint() {
+  const refresh = useRefreshFiles();
+  return useMutation({
+    mutationFn: ({
+      file,
+      calibrate,
+    }: {
+      file: GcodeFileRef;
+      calibrate: boolean;
+    }) =>
+      request<{ filename: string }>(
+        "POST",
+        { ...toRef(file), calibrate },
+        PRINT_URL,
+      ),
+    // A retry could start a second print.
     retry: false,
     onSettled: refresh,
   });

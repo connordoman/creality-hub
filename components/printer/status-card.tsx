@@ -269,6 +269,7 @@ export function StatusCard({
                 </>
               ),
             }))}
+            className="h-3"
           />
         </Field>
 

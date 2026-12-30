@@ -135,6 +135,9 @@ export function derivePrintStatus(
   const selfTest = data.withSelfTest ?? 0;
   if (selfTest >= 1 && selfTest <= 99) return "self-testing";
 
+  // Heating, homing and leveling before a print, with no filename reported yet.
+  if (data.state === 9) return "processing";
+
   const filename = (data.printFileName ?? "").trim();
   const progress = getProgress(data);
   const state = data.state;
