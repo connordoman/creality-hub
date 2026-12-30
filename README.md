@@ -15,9 +15,11 @@ A self-hostable web UI for Creality 3D printers.
 - Visualize pauses in your print
 - Filament usage
 - Print history
+- Browse, filter, download, rename, and delete gcode files on the printer
 - View camera feed
 - Nozzle, bed, and chamber temperatures
 - Material-aware chamber temperature warnings
+- Start prints from the file browser, with a camera check first
 - Pause/resume/stop prints
 - Toggle built-in chamber light
 - [PWA](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps) support

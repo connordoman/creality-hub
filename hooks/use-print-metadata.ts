@@ -11,9 +11,13 @@ const EMPTY_METADATA: PrintFileMetadata = {
   printStartTime: null,
 };
 
-export function usePrintMetadata(filename: string | undefined) {
+/** `modified` tells apart files that were replaced under the same name. */
+export function usePrintMetadata(
+  filename: string | undefined,
+  modified?: number,
+) {
   return useQuery({
-    queryKey: ["print-metadata", filename],
+    queryKey: ["print-metadata", filename, modified],
     queryFn: async () => {
       if (!filename) return null;
       return await fetchPrintMetadata(filename);

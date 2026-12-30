@@ -41,7 +41,10 @@ function Progress({
                 title={indication.title}
               >
                 <div className="absolute left-1/2 -bottom-4 w-px bg-foreground h-4.5 " />
-                <Badge variant={indication.variant ?? "outline"} className="text-xs">
+                <Badge
+                  variant={indication.variant ?? "outline"}
+                  className="text-xs"
+                >
                   {indication.label}
                 </Badge>
               </div>
@@ -60,8 +63,8 @@ function ProgressTrack({ className, ...props }: ProgressPrimitive.Track.Props) {
   return (
     <ProgressPrimitive.Track
       className={cn(
-        "relative flex h-1 w-full items-center overflow-x-hidden rounded-none bg-muted",
-        className
+        "relative flex h-3 w-full items-center overflow-x-hidden rounded-none bg-muted",
+        className,
       )}
       data-slot="progress-track"
       {...props}
@@ -97,7 +100,7 @@ function ProgressValue({ className, ...props }: ProgressPrimitive.Value.Props) {
     <ProgressPrimitive.Value
       className={cn(
         "ml-auto text-xs text-muted-foreground tabular-nums",
-        className
+        className,
       )}
       data-slot="progress-value"
       {...props}

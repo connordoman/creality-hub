@@ -58,6 +58,8 @@ interface CameraViewerProps {
   telemetry: PrinterTelemetry;
   commandContext: PrinterCommandContext;
   isConnected: boolean;
+  /** Shares the live stream, or null without one. Must be a stable function. */
+  onStreamChange: (stream: MediaStream | null) => void;
 }
 
 export function CameraViewer({
@@ -65,6 +67,7 @@ export function CameraViewer({
   telemetry,
   commandContext,
   isConnected,
+  onStreamChange,
 }: CameraViewerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const viewerRef = useRef<HTMLDivElement>(null);
@@ -92,6 +95,7 @@ export function CameraViewer({
     if (videoRef.current) {
       videoRef.current.srcObject = null;
     }
+    onStreamChange(null);
 
     const client = new CrealityWebRTCClient();
     const controller = new AbortController();
@@ -126,6 +130,7 @@ export function CameraViewer({
       }
 
       setIsLive(true);
+      onStreamChange(stream);
     } catch (err) {
       if (generation !== generationRef.current) return;
 
@@ -147,7 +152,7 @@ export function CameraViewer({
         setIsConnecting(false);
       }
     }
-  }, []);
+  }, [onStreamChange]);
 
   const reconnect = useCallback(() => {
     const generation = ++generationRef.current;
@@ -171,6 +176,7 @@ export function CameraViewer({
         connection?.controller.abort();
         void connection?.client.disconnect();
         connectionRef.current = null;
+        onStreamChange(null);
       } catch (err) {
         console.error(err);
         setError(
@@ -178,7 +184,7 @@ export function CameraViewer({
         );
       }
     };
-  }, [runConnection]);
+  }, [runConnection, onStreamChange]);
 
   useEffect(() => {
     const doc = document as FullscreenCapableDocument;

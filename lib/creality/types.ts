@@ -146,3 +146,40 @@ export interface MoonrakerHistoryJob {
   metadata?: Record<string, unknown>;
   exists?: boolean;
 }
+
+/** Identifies the exact version of a file that the user was shown. */
+export interface GcodeFileRef {
+  filename: string;
+  size: number;
+  /** Unix seconds. */
+  modified: number;
+}
+
+export interface GcodeFile extends GcodeFileRef {
+  writable: boolean;
+  /** Being printed, or queued to print. */
+  inUse: boolean;
+}
+
+export interface GcodeFileDetails extends GcodeFileRef {
+  /** Material types, such as PLA. Empty when the slicer did not record any. */
+  materials: string[];
+  /** Unix seconds when it was last printed, or null when there is no record. */
+  lastPrinted: number | null;
+}
+
+export interface GcodeFileDetailsList {
+  files: GcodeFileDetails[];
+  /** Unix seconds of the oldest known print. Earlier ones are not recorded. */
+  historyStart: number | null;
+}
+
+export interface GcodeFileList {
+  files: GcodeFile[];
+  /** Visible subfolders, whose contents are not listed. */
+  folderCount: number;
+  /** Free space on the printer in bytes, or null when not reported. */
+  freeBytes: number | null;
+  /** False when the print state is unknown, so no file is safe to change. */
+  canModify: boolean;
+}
